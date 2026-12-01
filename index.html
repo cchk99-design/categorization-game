@@ -628,7 +628,7 @@
         <div class="brand-mark" aria-hidden="true">🧩</div>
         <div>
           <h1>詞彙分類圖卡遊戲</h1>
-          <p>視覺詞彙探索、分類與會談排列工具</p>
+          <p>詞彙分類與會談排列工具</p>
         </div>
       </div>
 
@@ -655,7 +655,7 @@
         </div>
         <div class="tray-zone" id="tray-zone" aria-label="會談圖卡排列區">
           <div class="tray-empty" id="tray-empty">
-            點選下方圖卡的「加入排列」或直接拖曳圖卡至此，方便進行詞彙聯想與分類排列
+            點選下方圖卡的「＋ 排列」或直接拖曳圖卡至此，進行詞彙分類與會談排列
           </div>
         </div>
       </div>
@@ -680,7 +680,7 @@
             type="text"
             class="text-input"
             id="new-category-input"
-            placeholder="新增詞彙類別（如：水果、職業）"
+            placeholder="新增詞彙類別"
             maxlength="20"
             required
           />
@@ -709,47 +709,21 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "vocab_sorting_game_v1";
+    const STORAGE_KEY = "vocab_sorting_game_empty_v1";
 
-    function createSvgDataUrl(bgStart, bgEnd, emoji, accent) {
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
-          <defs>
-            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="${bgStart}"/>
-              <stop offset="100%" stop-color="${bgEnd}"/>
-            </linearGradient>
-          </defs>
-          <rect width="480" height="360" rx="24" fill="url(#g)"/>
-          <circle cx="240" cy="175" r="96" fill="#ffffff" fill-opacity="0.72"/>
-          <circle cx="240" cy="175" r="96" fill="none" stroke="${accent}" stroke-opacity="0.25" stroke-width="4"/>
-          <text x="240" y="206" text-anchor="middle" font-size="96">${emoji}</text>
-        </svg>
-      `.trim();
-      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    }
-
-    const DEFAULT_DATA = {
-      categories: [
-        { id: "animals", name: "動物" },
-        { id: "food", name: "食物" },
-        { id: "transport", name: "交通工具" },
-        { id: "daily", name: "日常用品" }
-      ],
-      cards: [
-        { id: "c1", categoryId: "animals", src: createSvgDataUrl("#e6efe9", "#cfe2d6", "🐶", "#5c7c6e") },
-        { id: "c2", categoryId: "animals", src: createSvgDataUrl("#e8efe6", "#d2e3ce", "🐱", "#5c7c6e") },
-        { id: "c3", categoryId: "animals", src: createSvgDataUrl("#e5eee8", "#cde0d5", "🐢", "#5c7c6e") },
-        { id: "c4", categoryId: "food", src: createSvgDataUrl("#f9ece3", "#f1d7c4", "🍎", "#c87d55") },
-        { id: "c5", categoryId: "food", src: createSvgDataUrl("#fbf1df", "#f4e1be", "🥐", "#c87d55") },
-        { id: "c6", categoryId: "food", src: createSvgDataUrl("#f8eae4", "#efd3c6", "🍓", "#c87d55") },
-        { id: "c7", categoryId: "transport", src: createSvgDataUrl("#e6eef3", "#cddde8", "🚲", "#537286") },
-        { id: "c8", categoryId: "transport", src: createSvgDataUrl("#e5edf2", "#cadbe6", "🚂", "#537286") },
-        { id: "c9", categoryId: "daily", src: createSvgDataUrl("#f2ece1", "#e4dac7", "☂️", "#7c6c56") },
-        { id: "c10", categoryId: "daily", src: createSvgDataUrl("#f1ebe0", "#e2d7c3", "⏰", "#7c6c56") }
-      ],
-      trayIds: ["c1", "c4", "c7"]
+    const EMPTY_DATA = {
+      categories: [],
+      cards: [],
+      trayIds: []
     };
+
+    function cloneEmptyData() {
+      return {
+        categories: [],
+        cards: [],
+        trayIds: []
+      };
+    }
 
     let state = loadState();
     let activeCategoryFilter = "ALL";
@@ -759,10 +733,10 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_DATA);
+        if (!raw) return cloneEmptyData();
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.cards)) {
-          return structuredClone(DEFAULT_DATA);
+          return cloneEmptyData();
         }
         return {
           categories: parsed.categories,
@@ -770,7 +744,7 @@
           trayIds: Array.isArray(parsed.trayIds) ? parsed.trayIds : []
         };
       } catch {
-        return structuredClone(DEFAULT_DATA);
+        return cloneEmptyData();
       }
     }
 
@@ -778,7 +752,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {
-        // 若單機本機儲存空間已滿，仍保留目前記憶體狀態供會談使用
+        // 若儲存空間已滿，仍保留目前記憶體狀態供會談使用
       }
     }
 
@@ -859,7 +833,7 @@
         const empty = document.createElement("div");
         empty.className = "tray-empty";
         empty.textContent =
-          "點選下方圖卡的「加入排列」或拖曳圖卡至此，方便進行詞彙聯想與分類排列";
+          "點選下方圖卡的「＋ 排列」或直接拖曳圖卡至此，進行詞彙分類與會談排列";
         trayZone.appendChild(empty);
         return;
       }
@@ -869,7 +843,7 @@
         item.className = "tray-card";
         item.draggable = true;
         item.dataset.trayId = card.id;
-        item.title = `類別：${getCategoryName(card.categoryId)}（可拖曳調整順序或點擊放大）`;
+        item.title = `${getCategoryName(card.categoryId)}（可拖曳調整順序或點擊放大）`;
 
         const img = document.createElement("img");
         img.src = card.src;
@@ -986,7 +960,7 @@
       if (cards.length === 0) {
         grid.innerHTML = `
           <div class="empty-state" style="grid-column: 1 / -1;">
-            目前此詞彙類別尚無照片，可前往「設定頁面」直接拖曳照片放入該類別空格。
+            目前尚無詞彙圖卡。請前往「設定頁面」新增詞彙類別並拖曳放入照片。
           </div>
         `;
         return;
@@ -1093,22 +1067,34 @@
           reader.readAsDataURL(file);
         });
 
-      const urls = await Promise.all(imageFiles.map(readAsDataUrl));
-      urls.forEach((src, idx) => {
-        state.cards.unshift({
-          id: "card_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6),
-          categoryId,
-          src
+      try {
+        const urls = await Promise.all(imageFiles.map(readAsDataUrl));
+        urls.forEach((src, idx) => {
+          state.cards.unshift({
+            id: "card_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6),
+            categoryId,
+            src
+          });
         });
-      });
-
-      saveState();
-      renderSettingsView();
+        saveState();
+        renderSettingsView();
+      } catch {
+        // 讀取失敗時略過受損檔案
+      }
     }
 
     function renderSettingsView() {
       const grid = document.getElementById("category-slots-grid");
       grid.innerHTML = "";
+
+      if (state.categories.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state" style="grid-column: 1 / -1;">
+            目前尚未建立任何詞彙類別。請使用上方輸入框新增類別，即可為每個類別建立專屬照片空格。
+          </div>
+        `;
+        return;
+      }
 
       state.categories.forEach((cat) => {
         const catCards = state.cards.filter((c) => c.categoryId === cat.id);
@@ -1125,21 +1111,20 @@
 
         top.appendChild(titleWrap);
 
-        if (state.categories.length > 1) {
-          const delCatBtn = document.createElement("button");
-          delCatBtn.type = "button";
-          delCatBtn.className = "btn btn-danger-ghost";
-          delCatBtn.style.padding = "5px 10px";
-          delCatBtn.style.fontSize = "0.8rem";
-          delCatBtn.textContent = "刪除類別";
-          delCatBtn.addEventListener("click", () => {
-            state.categories = state.categories.filter((c) => c.id !== cat.id);
-            state.cards = state.cards.filter((c) => c.categoryId !== cat.id);
-            saveState();
-            renderSettingsView();
-          });
-          top.appendChild(delCatBtn);
-        }
+        const delCatBtn = document.createElement("button");
+        delCatBtn.type = "button";
+        delCatBtn.className = "btn btn-danger-ghost";
+        delCatBtn.style.padding = "5px 10px";
+        delCatBtn.style.fontSize = "0.8rem";
+        delCatBtn.textContent = "刪除類別";
+        delCatBtn.addEventListener("click", () => {
+          state.categories = state.categories.filter((c) => c.id !== cat.id);
+          state.cards = state.cards.filter((c) => c.categoryId !== cat.id);
+          state.trayIds = state.trayIds.filter((id) => state.cards.some((c) => c.id === id));
+          saveState();
+          renderSettingsView();
+        });
+        top.appendChild(delCatBtn);
 
         // 該類別單獨空格
         const fileInput = document.createElement("input");
