@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>圖片分類治療遊戲｜言語治療互動工具</title>
+  <!--
+  =============================================================================
+  GitHub Pages 部署說明：
+  1. 在 GitHub 建立一個新的 Repository（例如：speech-category-game）。
+  2. 將本檔案命名為 index.html 並上傳至 Repository 的根目錄。
+  3. 前往 Repository 的 Settings -> Pages，將 Source 設為 Deploy from a branch，
+     選擇 main 分支與 /(root) 資料夾並儲存。
+  4. 稍待片刻即可透過 https://<你的帳號>.github.io/<repository名稱>/ 開啟使用。
+  =============================================================================
+  -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* 溫暖柔和的言語治療主題樣式與動畫 */
+    :root {
+      --bg-warm: #fdfbf7;
+      --surface-warm: #ffffff;
+      --ink-main: #1f2937;
+      --ink-muted: #5b6472;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-warm);
+      color: var(--ink-main);
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 正確剔號 / 錯誤叉號彈跳動畫 */
+    @keyframes feedbackPop {
+      0% {
+        opacity: 0;
+        transform: scale(0.45) rotate(-8deg);
+      }
+      55% {
+        opacity: 1;
+        transform: scale(1.08) rotate(2deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+      }
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-7px); }
+      80% { transform: translateX(7px); }
+    }
+
+    @keyframes floatSoft {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .animate-feedback-pop {
+      animation: feedbackPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .animate-gentle-shake {
+      animation: gentleShake 0.42s ease-in-out;
+    }
+
+    .animate-float-soft {
+      animation: floatSoft 2.6s ease-in-out infinite;
+    }
+
+    /* 拖曳狀態視覺強化 */
+    .dragging-card {
+      opacity: 0.72;
+      transform: scale(1.03) rotate(1.5deg);
+      z-index: 30;
+    }
+
+    .dropzone-over {
+      transform: scale(1.02);
+      border-color: #0d9488 !important;
+      background-color: #f0fdfa !important;
+      box-shadow: 0 14px 28px -10px rgba(13, 148, 136, 0.28);
+    }
+
+    /* 自訂柔和捲軸 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f5f2eb;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d4cec2;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #b9b1a2;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-teal-200 selection:text-teal-950">
+  <!-- 頂部導覽列（治療師模式切換、音效開關、部署提示） -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-amber-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- 品牌與標題 -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- 言語治療分類圖示 -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h4a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h4a2 2 0 012 2v2a2 2 0 01-2 2h-4a2 2 0 01-2-2v-2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-xl font-extrabold text-stone-800 tracking-tight truncate">
+            圖片分類治療遊戲
+          </h1>
+          <p class="text-xs sm:text-sm text-stone-500 truncate">
+            言語治療語義與分類訓練工具
+          </p>
+        </div>
+      </div>
+
+      <!-- 右側控制按鈕群 -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <!-- 音效開關 -->
+        <button
+          id="soundToggleBtn"
+          type="button"
+          class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border-2 border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-semibold text-sm transition cursor-pointer"
+          aria-pressed="false"
+          title="切換提示音效"
+        >
+          <span id="soundIcon" class="text-lg leading-none">🔊</span>
+          <span id="soundLabel" class="hidden sm:inline">音效開啟</span>
+        </button>
+
+        <!-- 模式切換按鈕 -->
+        <button
+          id="modeSwitchBtn"
+          type="button"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-sm sm:text-base transition cursor-pointer"
+        >
+          <span id="modeSwitchIcon">⚙️</span>
+          <span id="modeSwitchText">返回設定模式</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 友善提示訊息列（取代 alert） -->
+  <div id="toastBanner" class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 hidden">
+    <div id="toastInner" class="rounded-2xl px-4 py-3 text-sm sm:text-base font-medium flex items-center justify-between gap-3 border shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <span id="toastIcon" class="text-xl">💡</span>
+        <span id="toastText"></span>
+      </div>
+      <button
+        id="toastCloseBtn"
+        type="button"
+        class="px-2.5 py-1 rounded-xl text-xs font-bold opacity-75 hover:opacity-100 cursor-pointer"
+        aria-label="關閉提示"
+      >
+        關閉
+      </button>
+    </div>
+  </div>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
+    <!-- ===================================================================== -->
+    <!-- 模式一：治療師設定模式（Setup Mode）                                     -->
+    <!-- ===================================================================== -->
+    <section id="setupModeView" class="space-y-6">
+      <!-- 頂部引導與開始遊戲行動列 -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 border-2 border-amber-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 text-teal-800 text-xs sm:text-sm font-bold border border-teal-200">
+            <span>👩‍⚕️ 治療師備課工作區</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-stone-800">
+            設定目標類別與上載治療照片
+          </h2>
+          <p class="text-sm sm:text-base text-stone-600">
+            先建立類別並上載照片，再為每張照片指派正確類別。完成後即可按「開始治療遊戲」與兒童互動。
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            id="resetDemoBtn"
+            type="button"
+            class="px-4 py-3 rounded-2xl border-2 border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-bold text-sm sm:text-base transition cursor-pointer"
+          >
+            🔄 載入示範圖卡
+          </button>
+          <button
+            id="clearAllBtn"
+            type="button"
+            class="px-4 py-3 rounded-2xl border-2 border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm sm:text-base transition cursor-pointer"
+          >
+            🗑️ 全部清空
+          </button>
+          <button
+            id="startGameBtn"
+            type="button"
+            class="px-6 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 disabled:bg-stone-300 disabled:cursor-not-allowed text-white font-extrabold text-base sm:text-lg shadow-md transition flex items-center gap-2 cursor-pointer"
+          >
+            <span>▶ 開始治療遊戲</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 雙欄設定區：左側目標類別管理 / 右側照片上載與配對 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- 左欄：目標類別管理（5/12 寬度） -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border-2 border-stone-200/90 shadow-sm space-y-5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg sm:text-xl font-extrabold text-stone-800 flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-base font-bold">1</span>
+                目標類別設定
+              </h3>
+              <p class="text-xs sm:text-sm text-stone-500 mt-1">
+                新增、重新命名或移除遊戲右側的分類目標框。
+              </p>
+            </div>
+            <span id="categoryCountBadge" class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs sm:text-sm font-bold">
+              0 個類別
+            </span>
+          </div>
+
+          <!-- 新增類別表單 -->
+          <form id="addCategoryForm" class="flex gap-2.5">
+            <input
+              id="newCategoryInput"
+              type="text"
+              maxlength="24"
+              placeholder="輸入新類別，例如：衣物、水果、玩具..."
+              class="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-stone-200 focus:border-teal-500 focus:outline-none text-base bg-stone-50 focus:bg-white transition"
+            />
+            <button
+              type="submit"
+              class="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base shadow-sm transition shrink-0 cursor-pointer"
+            >
+              ＋ 新增
+            </button>
+          </form>
+
+          <!-- 類別清單 -->
+          <div id="categoryListContainer" class="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
+            <!-- 由 JavaScript 動態渲染 -->
+          </div>
+        </div>
+
+        <!-- 右欄：照片上載與指派類別（7/12 寬度） -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border-2 border-stone-200/90 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg sm:text-xl font-extrabold text-stone-800 flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center text-base font-bold">2</span>
+                上載照片與指派正確類別
+              </h3>
+              <p class="text-xs sm:text-sm text-stone-500 mt-1">
+                支援一次選擇多張照片，並為每張照片選擇所屬類別。
+              </p>
+            </div>
+            <span id="photoReadyBadge" class="px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs sm:text-sm font-bold">
+              已就緒：0 / 0 張
+            </span>
+          </div>
+
+          <!-- 上載拖曳區 -->
+          <div
+            id="uploadDropArea"
+            class="border-2 border-dashed border-teal-300 bg-teal-50/50 hover:bg-teal-50 rounded-3xl p-6 text-center transition cursor-pointer"
+          >
+            <input
+              id="photoFileInput"
+              type="file"
+              accept="image/*"
+              multiple
+              class="hidden"
+            />
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center text-2xl mb-3">
+              🖼️
+            </div>
+            <p class="text-base sm:text-lg font-bold text-stone-800">
+              點擊此處選擇照片，或將多張照片拖曳到這裡
+            </p>
+            <p class="text-xs sm:text-sm text-stone-500 mt-1">
+              支援 JPG、PNG、WEBP、GIF 等常見圖片格式，圖片會於瀏覽器本機處理。
+            </p>
+          </div>
+
+          <!-- 已上載照片與類別指派清單 -->
+          <div id="photoSetupList" class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[540px] overflow-y-auto pr-1">
+            <!-- 由 JavaScript 動態渲染 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- GitHub Pages 部署小叮嚀 -->
+      <div class="bg-amber-50/80 border border-amber-200 rounded-3xl p-4 sm:p-5 text-xs sm:text-sm text-stone-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <span class="font-bold text-stone-800">📌 GitHub 部署提示：</span>
+          本工具為單一 <code class="px-1.5 py-0.5 rounded bg-white border border-stone-200 font-mono text-stone-800">index.html</code> 檔案，直接上傳至 GitHub Repository 並啟用 <strong>GitHub Pages</strong> 即可在平板、筆電或手機瀏覽器開啟使用。
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 模式二：兒童分類遊戲模式（Play Mode）                                     -->
+    <!-- ===================================================================== -->
+    <section id="playModeView" class="hidden space-y-5">
+      <!-- 遊戲進度與操作列 -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 border-2 border-amber-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex-1 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-sm sm:text-base font-bold text-stone-700">
+            <span id="progressLabel">題目進度：第 1 / 4 張</span>
+            <span id="completedCountLabel" class="text-teal-700">已完成：0 張</span>
+          </div>
+          <div class="w-full h-3.5 bg-stone-100 rounded-full overflow-hidden border border-stone-200/80">
+            <div
+              id="progressBarFill"
+              class="h-full bg-teal-500 transition-all duration-300 rounded-full"
+              style="width: 0%;"
+            ></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button
+            id="restartRoundBtn"
+            type="button"
+            class="px-4 py-2.5 rounded-2xl border-2 border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-bold text-sm sm:text-base transition cursor-pointer"
+          >
+            ↻ 重新開始本局
+          </button>
+        </div>
+      </div>
+
+      <!-- 遊戲進行主畫面：左右分區（左：待分類照片 / 右：目標類別投放區） -->
+      <div id="activeGameBoard" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- 左側：待分類照片區（5/12 寬度） -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border-2 border-stone-200/90 shadow-sm flex flex-col items-center">
+          <div class="w-full flex items-center justify-between mb-3">
+            <span class="px-3.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs sm:text-sm font-extrabold">
+              👈 待分類照片
+            </span>
+            <span class="text-xs sm:text-sm text-stone-500 font-medium">
+              可拖曳或點選照片
+            </span>
+          </div>
+
+          <!-- 可拖曳 / 可點選的照片卡片 -->
+          <div
+            id="currentPhotoCard"
+            draggable="true"
+            class="w-full max-w-sm rounded-3xl border-4 border-amber-300 bg-amber-50/40 p-3 sm:p-4 shadow-md transition-all duration-200 cursor-grab active:cursor-grabbing select-none"
+            role="button"
+            tabindex="0"
+            aria-label="目前待分類照片，可拖曳至右側類別或點選後再點選類別"
+          >
+            <div class="aspect-square w-full rounded-2xl overflow-hidden bg-white border border-stone-200 flex items-center justify-center relative">
+              <img
+                id="currentPhotoImg"
+                src=""
+                alt="待分類照片"
+                class="w-full h-full object-contain p-2 pointer-events-none"
+              />
+            </div>
+            <div class="mt-3 text-center">
+              <p id="currentPhotoCaption" class="text-base sm:text-lg font-extrabold text-stone-800">
+                照片標題
+              </p>
+              <p id="photoSelectionHint" class="text-xs sm:text-sm text-stone-500 mt-0.5">
+                拖曳到右邊的類別，或點一下照片再選類別
+              </p>
+            </div>
+          </div>
+
+          <!-- 已完成照片小縮圖列（方便治療師與兒童回顧成就感） -->
+          <div class="w-full mt-5 pt-4 border-t border-stone-100">
+            <p class="text-xs sm:text-sm font-bold text-stone-500 mb-2.5">
+              已正確分類的照片：
+            </p>
+            <div id="finishedThumbsContainer" class="flex flex-wrap gap-2 min-h-[44px]">
+              <span id="noFinishedPlaceholder" class="text-xs text-stone-400">
+                尚未有已完成的照片，一起加油！
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：目標類別投放區（7/12 寬度） -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border-2 border-stone-200/90 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-stone-800">
+                放進合適的類別 👉
+              </h2>
+              <p class="text-xs sm:text-sm text-stone-500">
+                把左邊的照片放到正確的類別框中
+              </p>
+            </div>
+          </div>
+
+          <!-- 類別投放網格 -->
+          <div id="categoryDropGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- 由 JavaScript 動態渲染 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 回合完成總結畫面 -->
+      <div id="roundSummaryPanel" class="hidden bg-white rounded-3xl p-6 sm:p-9 border-2 border-teal-200 shadow-md text-center space-y-6">
+        <div class="w-20 h-20 mx-auto rounded-3xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-4xl animate-float-soft">
+          🎉
+        </div>
+        <div class="space-y-2 max-w-xl mx-auto">
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-stone-800">
+            太棒了！全部照片都分類完成！
+          </h2>
+          <p class="text-sm sm:text-base text-stone-600">
+            兒童已完成本回合所有分類任務，以下為本次練習的簡易觀察紀錄供治療師參考：
+          </p>
+        </div>
+
+        <!-- 治療觀察指標卡片 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
+          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4">
+            <p class="text-xs sm:text-sm font-bold text-amber-800">本回合總題數</p>
+            <p id="summaryTotalCount" class="text-2xl sm:text-3xl font-extrabold text-stone-800 mt-1">0</p>
+          </div>
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4">
+            <p class="text-xs sm:text-sm font-bold text-emerald-800">一次答對題數</p>
+            <p id="summaryFirstTryCount" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1">0</p>
+          </div>
+          <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4">
+            <p class="text-xs sm:text-sm font-bold text-rose-800">錯誤重試次數</p>
+            <p id="summaryMistakeCount" class="text-2xl sm:text-3xl font-extrabold text-rose-700 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-4 pt-2">
+          <button
+            id="playAgainBtn"
+            type="button"
+            class="px-6 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-base sm:text-lg shadow-sm transition cursor-pointer"
+          >
+            ↻ 再玩一次
+          </button>
+          <button
+            id="backToSetupFromSummaryBtn"
+            type="button"
+            class="px-6 py-3.5 rounded-2xl border-2 border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-800 font-extrabold text-base sm:text-lg transition cursor-pointer"
+          >
+            ⚙️ 返回設定照片 / 類別
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 即時視覺回饋覆蓋層：正確綠色剔號（✓） / 錯誤紅色叉號（✗） -->
+  <div
+    id="feedbackOverlay"
+    class="fixed inset-0 z-50 pointer-events-none hidden items-center justify-center bg-stone-900/20 backdrop-blur-[1px] px-4"
+    aria-live="assertive"
+  >
+    <div
+      id="feedbackCard"
+      class="animate-feedback-pop rounded-3xl px-8 py-7 shadow-2xl border-4 flex flex-col items-center gap-3 max-w-xs w-full text-center"
+    >
+      <div id="feedbackSymbol" class="text-7xl sm:text-8xl font-black leading-none select-none">
+        ✓
+      </div>
+      <div id="feedbackTitle" class="text-2xl sm:text-3xl font-extrabold tracking-wide">
+        答對了！
+      </div>
+      <div id="feedbackSub" class="text-sm sm:text-base font-semibold opacity-90">
+        分類得很準確喔
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 圖片分類治療遊戲 - 核心狀態與邏輯
+     * =========================================================================
+     */
+
+    // 類別色彩主題池，讓每個投放區在視覺上容易區分且柔和
+    const CATEGORY_THEMES = [
+      { badge: 'bg-teal-100 text-teal-900 border-teal-200', zone: 'bg-teal-50/60 border-teal-200 hover:border-teal-400' },
+      { badge: 'bg-amber-100 text-amber-900 border-amber-200', zone: 'bg-amber-50/60 border-amber-200 hover:border-amber-400' },
+      { badge: 'bg-sky-100 text-sky-900 border-sky-200', zone: 'bg-sky-50/60 border-sky-200 hover:border-sky-400' },
+      { badge: 'bg-purple-100 text-purple-900 border-purple-200', zone: 'bg-purple-50/60 border-purple-200 hover:border-purple-400' },
+      { badge: 'bg-rose-100 text-rose-900 border-rose-200', zone: 'bg-rose-50/60 border-rose-200 hover:border-rose-400' },
+      { badge: 'bg-emerald-100 text-emerald-900 border-emerald-200', zone: 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-400' }
+    ];
+
+    // 應用程式狀態
+    const state = {
+      mode: 'setup', // 'setup' | 'play'
+      soundEnabled: true,
+      categories: [], // { id: string, name: string }
+      photos: [],     // { id: string, name: string, dataUrl: string, categoryId: string | null }
+      // 遊戲回合狀態
+      playQueue: [],       // 待分類照片物件陣列
+      currentIndex: 0,     // 目前待分類照片索引
+      completedPhotos: [], // 已正確分類的照片物件陣列
+      firstTryCorrect: 0,  // 一次即答對的題數
+      mistakeCount: 0,     // 錯誤嘗試次數
+      currentPhotoHadMistake: false, // 目前這張照片是否曾經答錯
+      photoSelectedForTap: false,    // 支援「點選照片後再點選類別」
+      isProcessingAnswer: false,     // 防止動畫期間重複觸發
+      draggingPhotoId: null          // 桌面拖曳狀態
+    };
+
+    // Web Audio API 音效控制器（無需外部音效檔，支援靜音開關）
+    const SoundFX = {
+      ctx: null,
+      ensureContext() {
+        if (!state.soundEnabled) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+      playCorrect() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99]; // C5 - E5 - G5 柔和正向和弦
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.08 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.28);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.08);
+            osc.stop(now + idx * 0.08 + 0.3);
+          });
+        } catch (err) {
+          // 忽略音效播放例外
+        }
+      },
+      playWrong() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const notes = [311.13, 261.63]; // Eb4 -> C4 溫和不刺耳提示音
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.12 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.12);
+            osc.stop(now + idx * 0.12 + 0.24);
+          });
+        } catch (err) {
+          // 忽略音效播放例外
+        }
+      }
+    };
+
+    // 產生簡潔可愛的 SVG 示範圖卡 Data URL，讓治療師一開啟即可試玩
+    function createDemoSvgDataUrl(emoji, label, bgHex) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+          <rect width="400" height="400" rx="36" fill="${bgHex}" />
+          <text x="200" y="185" font-size="128" text-anchor="middle" dominant-baseline="middle">${emoji}</text>
+          <rect x="70" y="295" width="260" height="54" rx="27" fill="#ffffff" fill-opacity="0.92" />
+          <text x="200" y="328" font-size="26" font-weight="700" font-family="sans-serif" fill="#1f2937" text-anchor="middle">${label}</text>
+        </svg>
+      `.trim();
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    // 載入預設示範類別與圖卡
+    function loadDemoData() {
+      const catAnimals = { id: uid('cat'), name: '動物' };
+      const catFood = { id: uid('cat'), name: '食物' };
+      const catTransport = { id: uid('cat'), name: '交通工具' };
+
+      state.categories = [catAnimals, catFood, catTransport];
+      state.photos = [
+        {
+          id: uid('img'),
+          name: '小狗',
+          dataUrl: createDemoSvgDataUrl('🐶', '小狗', '#fef3c7'),
+          categoryId: catAnimals.id
+        },
+        {
+          id: uid('img'),
+          name: '蘋果',
+          dataUrl: createDemoSvgDataUrl('🍎', '蘋果', '#fee2e2'),
+          categoryId: catFood.id
+        },
+        {
+          id: uid('img'),
+          name: '巴士',
+          dataUrl: createDemoSvgDataUrl('🚌', '巴士', '#e0f2fe'),
+          categoryId: catTransport.id
+        },
+        {
+          id: uid('img'),
+          name: '小貓',
+          dataUrl: createDemoSvgDataUrl('🐱', '小貓', '#ffedd5'),
+          categoryId: catAnimals.id
+        },
+        {
+          id: uid('img'),
+          name: '香蕉',
+          dataUrl: createDemoSvgDataUrl('🍌', '香蕉', '#fef9c3'),
+          categoryId: catFood.id
+        },
+        {
+          id: uid('img'),
+          name: '火車',
+          dataUrl: createDemoSvgDataUrl('🚆', '火車', '#dcfce7'),
+          categoryId: catTransport.id
+        }
+      ];
+    }
+
+    // 顯示友善提示訊息列
+    let toastTimer = null;
+    function showToast(message, type = 'info') {
+      const banner = document.getElementById('toastBanner');
+      const inner = document.getElementById('toastInner');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastText');
+
+      const styles = {
+        info: {
+          box: 'bg-sky-50 border-sky-200 text-sky-900',
+          icon: '💡'
+        },
+        warn: {
+          box: 'bg-amber-50 border-amber-300 text-amber-950',
+          icon: '⚠️'
+        },
+        success: {
+          box: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+          icon: '✅'
+        }
+      };
+      const picked = styles[type] || styles.info;
+
+      inner.className = `rounded-2xl px-4 py-3 text-sm sm:text-base font-medium flex items-center justify-between gap-3 border shadow-sm ${picked.box}`;
+      icon.textContent = picked.icon;
+      text.textContent = message;
+      banner.classList.remove('hidden');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 4200);
+    }
+
+    // 取得類別色彩主題
+    function getCategoryTheme(index) {
+      return CATEGORY_THEMES[index % CATEGORY_THEMES.length];
+    }
+
+    // 取得類別名稱
+    function getCategoryName(categoryId) {
+      const found = state.categories.find((c) => c.id === categoryId);
+      return found ? found.name : '未指派類別';
+    }
+
+    // =========================================================================
+    // 設定模式渲染與事件處理
+    // =========================================================================
+    function renderSetupMode() {
+      renderCategoryList();
+      renderPhotoSetupList();
+      updateStartGameButton();
+    }
+
+    function renderCategoryList() {
+      const container = document.getElementById('categoryListContainer');
+      const badge = document.getElementById('categoryCountBadge');
+      badge.textContent = `${state.categories.length} 個類別`;
+
+      if (state.categories.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl border-2 border-dashed border-stone-200 p-6 text-center text-stone-500 text-sm">
+            尚未建立任何類別，請在上方輸入類別名稱並按「＋ 新增」。
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      state.categories.forEach((cat, idx) => {
+        const theme = getCategoryTheme(idx);
+        const assignedCount = state.photos.filter((p) => p.categoryId === cat.id).length;
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 p-3 rounded-2xl border border-stone-200 bg-stone-50/70 hover:bg-white transition';
+
+        const leftPart = document.createElement('div');
+        leftPart.className = 'flex items-center gap-2.5 min-w-0 flex-1';
+
+        const tag = document.createElement('span');
+        tag.className = `px-3 py-1 rounded-xl border text-sm sm:text-base font-extrabold truncate ${theme.badge}`;
+        tag.textContent = cat.name;
+
+        const countSpan = document.createElement('span');
+        countSpan.className = 'text-xs font-semibold text-stone-500 shrink-0';
+        countSpan.textContent = `${assignedCount} 張照片`;
+
+        leftPart.appendChild(tag);
+        leftPart.appendChild(countSpan);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1.5 shrink-0';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-stone-200 text-stone-700 text-xs sm:text-sm font-bold transition cursor-pointer';
+        editBtn.textContent = '編輯';
+        editBtn.addEventListener('click', () => handleEditCategory(cat.id));
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-stone-200 text-rose-600 text-xs sm:text-sm font-bold transition cursor-pointer';
+        delBtn.textContent = '刪除';
+        delBtn.addEventListener('click', () => handleDeleteCategory(cat.id));
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+
+        row.appendChild(leftPart);
+        row.appendChild(actions);
+        container.appendChild(row);
+      });
+    }
+
+    function handleEditCategory(categoryId) {
+      const cat = state.categories.find((c) => c.id === categoryId);
+      if (!cat) return;
+
+      // 在行內建立輸入框進行編輯，避免使用瀏覽器彈窗
+      const container = document.getElementById('categoryListContainer');
+      const idx = state.categories.findIndex((c) => c.id === categoryId);
+      const targetRow = container.children[idx];
+      if (!targetRow) return;
+
+      targetRow.innerHTML = '';
+      targetRow.className = 'flex items-center gap-2 p-2.5 rounded-2xl border-2 border-teal-400 bg-white';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 24;
+      input.value = cat.name;
+      input.className = 'flex-1 min-w-0 px-3 py-2 rounded-xl border border-stone-300 focus:border-teal-500 focus:outline-none text-sm sm:text-base font-bold';
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold cursor-pointer';
+      saveBtn.textContent = '儲存';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs sm:text-sm font-bold cursor-pointer';
+      cancelBtn.textContent = '取消';
+
+      const commitSave = () => {
+        const trimmed = input.value.trim();
+        if (!trimmed) {
+          showToast('類別名稱不能為空白喔。', 'warn');
+          input.focus();
+          return;
+        }
+        const duplicate = state.categories.some(
+          (item) => item.id !== categoryId && item.name === trimmed
+        );
+        if (duplicate) {
+          showToast(`已存在「${trimmed}」這個類別。`, 'warn');
+          input.focus();
+          return;
+        }
+        cat.name = trimmed;
+        renderSetupMode();
+        showToast(`已將類別更新為「${trimmed}」。`, 'success');
+      };
+
+      saveBtn.addEventListener('click', commitSave);
+      cancelBtn.addEventListener('click', () => renderCategoryList());
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitSave();
+        } else if (e.key === 'Escape') {
+          renderCategoryList();
+        }
+      });
+
+      targetRow.appendChild(input);
+      targetRow.appendChild(saveBtn);
+      targetRow.appendChild(cancelBtn);
+      input.focus();
+      input.select();
+    }
+
+    function handleDeleteCategory(categoryId) {
+      const cat = state.categories.find((c) => c.id === categoryId);
+      if (!cat) return;
+
+      state.categories = state.categories.filter((c) => c.id !== categoryId);
+      // 將原本指派到此類別的照片重設為未指派
+      state.photos.forEach((photo) => {
+        if (photo.categoryId === categoryId) {
+          photo.categoryId = null;
+        }
+      });
+
+      renderSetupMode();
+      showToast(`已刪除類別「${cat.name}」，相關照片已改為待指派。`, 'info');
+    }
+
+    function renderPhotoSetupList() {
+      const container = document.getElementById('photoSetupList');
+      const badge = document.getElementById('photoReadyBadge');
+      const readyCount = state.photos.filter(
+        (p) => p.categoryId && state.categories.some((c) => c.id === p.categoryId)
+      ).length;
+
+      badge.textContent = `已就緒：${readyCount} / ${state.photos.length} 張`;
+
+      if (state.photos.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full rounded-2xl border-2 border-dashed border-stone-200 p-7 text-center text-stone-500 text-sm">
+            尚未上載任何照片。請點擊上方區域選擇照片，或按「載入示範圖卡」立即體驗。
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      state.photos.forEach((photo) => {
+        const isAssigned = Boolean(
+          photo.categoryId && state.categories.some((c) => c.id === photo.categoryId)
+        );
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl border-2 p-3.5 flex flex-col justify-between gap-3 transition ${
+          isAssigned
+            ? 'border-stone-200 bg-stone-50/60'
+            : 'border-amber-300 bg-amber-50/40'
+        }`;
+
+        // 圖片與名稱
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center gap-3';
+
+        const imgBox = document.createElement('div');
+        imgBox.className = 'w-20 h-20 rounded-xl bg-white border border-stone-200 overflow-hidden shrink-0 flex items-center justify-center';
+
+        const img = document.createElement('img');
+        img.src = photo.dataUrl;
+        img.alt = photo.name;
+        img.className = 'w-full h-full object-contain p-1';
+        imgBox.appendChild(img);
+
+        const infoCol = document.createElement('div');
+        infoCol.className = 'min-w-0 flex-1';
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = photo.name;
+        nameInput.maxLength = 30;
+        nameInput.title = '可編輯照片名稱或語詞提示';
+        nameInput.className = 'w-full px-2.5 py-1 rounded-xl border border-stone-200 bg-white focus:border-teal-500 focus:outline-none text-sm font-bold text-stone-800';
+        nameInput.addEventListener('change', () => {
+          photo.name = nameInput.value.trim() || '未命名照片';
+          nameInput.value = photo.name;
+        });
+
+        const statusText = document.createElement('p');
+        statusText.className = `text-xs font-bold mt-1 ${
+          isAssigned ? 'text-teal-700' : 'text-amber-800'
+        }`;
+        statusText.textContent = isAssigned
+          ? `✓ 正確類別：${getCategoryName(photo.categoryId)}`
+          : '⚠ 請指派正確類別';
+
+        infoCol.appendChild(nameInput);
+        infoCol.appendChild(statusText);
+
+        topRow.appendChild(imgBox);
+        topRow.appendChild(infoCol);
+
+        // 下拉選單指派類別 + 移除按鈕
+        const bottomRow = document.createElement('div');
+        bottomRow.className = 'flex items-center gap-2';
+
+        const select = document.createElement('select');
+        select.className = 'flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-stone-200 bg-white focus:border-teal-500 focus:outline-none text-sm font-bold text-stone-700 cursor-pointer';
+
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = '';
+        defaultOpt.textContent = state.categories.length > 0 ? '選擇正確類別...' : '請先建立類別';
+        select.appendChild(defaultOpt);
+
+        state.categories.forEach((cat) => {
+          const opt = document.createElement('option');
+          opt.value = cat.id;
+          opt.textContent = cat.name;
+          if (photo.categoryId === cat.id) {
+            opt.selected = true;
+          }
+          select.appendChild(opt);
+        });
+
+        select.addEventListener('change', () => {
+          photo.categoryId = select.value || null;
+          renderPhotoSetupList();
+          renderCategoryList();
+          updateStartGameButton();
+        });
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'px-3 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs sm:text-sm font-bold transition shrink-0 cursor-pointer';
+        removeBtn.textContent = '移除';
+        removeBtn.addEventListener('click', () => {
+          state.photos = state.photos.filter((p) => p.id !== photo.id);
+          renderSetupMode();
+          showToast('已移除該張照片。', 'info');
+        });
+
+        bottomRow.appendChild(select);
+        bottomRow.appendChild(removeBtn);
+
+        card.appendChild(topRow);
+        card.appendChild(bottomRow);
+        container.appendChild(card);
+      });
+    }
+
+    function getReadyPhotos() {
+      return state.photos.filter(
+        (p) => p.categoryId && state.categories.some((c) => c.id === p.categoryId)
+      );
+    }
+
+    function updateStartGameButton() {
+      const startBtn = document.getElementById('startGameBtn');
+      const readyPhotos = getReadyPhotos();
+      const canStart = state.categories.length >= 1 && readyPhotos.length >= 1;
+      startBtn.disabled = !canStart;
+    }
+
+    // 處理多張圖片上載（使用 FileReader 轉 Data URL，確保穩定顯示與重玩）
+    function handleFilesUploaded(fileList) {
+      if (!fileList || fileList.length === 0) return;
+
+      const imageFiles = Array.from(fileList).filter((file) =>
+        file.type.startsWith('image/')
+      );
+
+      if (imageFiles.length === 0) {
+        showToast('請選擇圖片檔案（例如 JPG、PNG、WEBP）。', 'warn');
+        return;
+      }
+
+      const defaultCategoryId =
+        state.categories.length === 1 ? state.categories[0].id : null;
+
+      let loadedCount = 0;
+      imageFiles.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const dataUrl = e.target && e.target.result;
+            if (typeof dataUrl === 'string') {
+              const cleanName = file.name.replace(/\.[^/.]+$/, '') || '治療照片';
+              state.photos.push({
+                id: uid('img'),
+                name: cleanName,
+                dataUrl,
+                categoryId: defaultCategoryId
+              });
+            }
+          } catch (err) {
+            showToast(`讀取「${file.name}」時發生問題。`, 'warn');
+          } finally {
+            loadedCount += 1;
+            if (loadedCount === imageFiles.length) {
+              renderSetupMode();
+              if (defaultCategoryId) {
+                showToast(
+                  `已上載 ${loadedCount} 張照片，並自動指派至唯一類別「${getCategoryName(defaultCategoryId)}」。`,
+                  'success'
+                );
+              } else {
+                showToast(
+                  `已上載 ${loadedCount} 張照片，請為每張照片選擇正確類別。`,
+                  'success'
+                );
+              }
+            }
+          }
+        };
+        reader.onerror = () => {
+          loadedCount += 1;
+          showToast(`無法讀取檔案「${file.name}」。`, 'warn');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // =========================================================================
+    // 模式切換與遊戲回合邏輯
+    // =========================================================================
+    function switchToSetupMode() {
+      state.mode = 'setup';
+      state.photoSelectedForTap = false;
+      document.getElementById('setupModeView').classList.remove('hidden');
+      document.getElementById('playModeView').classList.add('hidden');
+      document.getElementById('modeSwitchIcon').textContent = '🎮';
+      document.getElementById('modeSwitchText').textContent = '前往遊戲模式';
+      renderSetupMode();
+    }
+
+    function startPlayRound() {
+      const readyPhotos = getReadyPhotos();
+      if (state.categories.length === 0) {
+        showToast('請先建立至少 1 個目標類別再開始遊戲。', 'warn');
+        return;
+      }
+      if (readyPhotos.length === 0) {
+        if (state.photos.length > 0) {
+          showToast('尚有照片尚未指派「正確類別」，請先為照片選擇類別。', 'warn');
+        } else {
+          showToast('請先上載至少 1 張照片並指派類別。', 'warn');
+        }
+        return;
+      }
+
+      // 複製並洗牌待分類照片順序
+      const shuffled = [...readyPhotos];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+
+      state.mode = 'play';
+      state.playQueue = shuffled;
+      state.currentIndex = 0;
+      state.completedPhotos = [];
+      state.firstTryCorrect = 0;
+      state.mistakeCount = 0;
+      state.currentPhotoHadMistake = false;
+      state.photoSelectedForTap = false;
+      state.isProcessingAnswer = false;
+
+      document.getElementById('setupModeView').classList.add('hidden');
+      document.getElementById('playModeView').classList.remove('hidden');
+      document.getElementById('activeGameBoard').classList.remove('hidden');
+      document.getElementById('roundSummaryPanel').classList.add('hidden');
+
+      document.getElementById('modeSwitchIcon').textContent = '⚙️';
+      document.getElementById('modeSwitchText').textContent = '返回設定模式';
+
+      renderPlayBoard();
+    }
+
+    function renderPlayBoard() {
+      const total = state.playQueue.length;
+      const done = state.completedPhotos.length;
+      const progressLabel = document.getElementById('progressLabel');
+      const completedLabel = document.getElementById('completedCountLabel');
+      const progressFill = document.getElementById('progressBarFill');
+
+      if (done >= total) {
+        progressLabel.textContent = `題目進度：已完成 ${total} / ${total} 張`;
+        completedLabel.textContent = `已完成：${done} 張`;
+        progressFill.style.width = '100%';
+        showRoundSummary();
+        return;
+      }
+
+      const currentNumber = Math.min(done + 1, total);
+      progressLabel.textContent = `題目進度：第 ${currentNumber} / ${total} 張`;
+      completedLabel.textContent = `已完成：${done} 張`;
+      progressFill.style.width = `${Math.round((done / total) * 100)}%`;
+
+      const currentPhoto = state.playQueue[state.currentIndex];
+      const imgEl = document.getElementById('currentPhotoImg');
+      const captionEl = document.getElementById('currentPhotoCaption');
+      const cardEl = document.getElementById('currentPhotoCard');
+      const hintEl = document.getElementById('photoSelectionHint');
+
+      imgEl.src = currentPhoto.dataUrl;
+      imgEl.alt = currentPhoto.name;
+      captionEl.textContent = currentPhoto.name;
+
+      // 更新點選選取狀態樣式
+      if (state.photoSelectedForTap) {
+        cardEl.classList.add('ring-4', 'ring-teal-400', 'border-teal-500');
+        cardEl.classList.remove('border-amber-300');
+        hintEl.textContent = '已選取照片！現在請點選右邊的類別框';
+        hintEl.className = 'text-xs sm:text-sm text-teal-700 font-bold mt-0.5';
+      } else {
+        cardEl.classList.remove('ring-4', 'ring-teal-400', 'border-teal-500');
+        cardEl.classList.add('border-amber-300');
+        hintEl.textContent = '拖曳到右邊的類別，或點一下照片再選類別';
+        hintEl.className = 'text-xs sm:text-sm text-stone-500 mt-0.5';
+      }
+
+      renderFinishedThumbs();
+      renderCategoryDropZones();
+    }
+
+    function renderFinishedThumbs() {
+      const container = document.getElementById('finishedThumbsContainer');
+      container.innerHTML = '';
+
+      if (state.completedPhotos.length === 0) {
+        const span = document.createElement('span');
+        span.className = 'text-xs text-stone-400';
+        span.textContent = '尚未有已完成的照片，一起加油！';
+        container.appendChild(span);
+        return;
+      }
+
+      state.completedPhotos.forEach((item) => {
+        const chip = document.createElement('div');
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold';
+
+        const thumb = document.createElement('img');
+        thumb.src = item.dataUrl;
+        thumb.alt = item.name;
+        thumb.className = 'w-6 h-6 rounded-md object-cover bg-white';
+
+        const label = document.createElement('span');
+        label.textContent = `✓ ${item.name}`;
+
+        chip.appendChild(thumb);
+        chip.appendChild(label);
+        container.appendChild(chip);
+      });
+    }
+
+    function renderCategoryDropZones() {
+      const grid = document.getElementById('categoryDropGrid');
+      grid.innerHTML = '';
+
+      state.categories.forEach((cat, idx) => {
+        const theme = getCategoryTheme(idx);
+        const zone = document.createElement('div');
+        zone.dataset.categoryId = cat.id;
+        zone.setAttribute('role', 'button');
+        zone.setAttribute('tabindex', '0');
+        zone.setAttribute('aria-label', `將照片放入${cat.name}類別`);
+
+        zone.className = `rounded-3xl border-3 p-5 sm:p-6 min-h-[145px] sm:min-h-[165px] flex flex-col items-center justify-center text-center gap-2.5 transition-all duration-150 select-none cursor-pointer ${theme.zone}`;
+
+        const badge = document.createElement('span');
+        badge.className = `px-3 py-1 rounded-full border text-xs font-extrabold ${theme.badge}`;
+        badge.textContent = '目標類別';
+
+        const title = document.createElement('div');
+        title.className = 'text-xl sm:text-2xl font-extrabold text-stone-800';
+        title.textContent = cat.name;
+
+        const sub = document.createElement('div');
+        sub.className = 'text-xs sm:text-sm text-stone-500 font-medium';
+        sub.textContent = '拖放照片或點此放入';
+
+        zone.appendChild(badge);
+        zone.appendChild(title);
+        zone.appendChild(sub);
+
+        // 拖曳事件（桌面與支援 HTML5 Drag 的裝置）
+        zone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          if (!state.isProcessingAnswer) {
+            zone.classList.add('dropzone-over');
+          }
+        });
+
+        zone.addEventListener('dragleave', () => {
+          zone.classList.remove('dropzone-over');
+        });
+
+        zone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zone.classList.remove('dropzone-over');
+          if (state.isProcessingAnswer) return;
+          evaluateClassification(cat.id);
+        });
+
+        // 點擊投放事件（適合平板觸控或動作協調發展中的兒童）
+        zone.addEventListener('click', () => {
+          if (state.isProcessingAnswer) return;
+          evaluateClassification(cat.id);
+        });
+
+        zone.addEventListener('keydown', (e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && !state.isProcessingAnswer) {
+            e.preventDefault();
+            evaluateClassification(cat.id);
+          }
+        });
+
+        grid.appendChild(zone);
+      });
+    }
+
+    // 判斷兒童將照片放入目標類別的結果（閃出剔號或叉號）
+    function evaluateClassification(chosenCategoryId) {
+      if (state.isProcessingAnswer) return;
+      const currentPhoto = state.playQueue[state.currentIndex];
+      if (!currentPhoto) return;
+
+      state.isProcessingAnswer = true;
+      state.photoSelectedForTap = false;
+
+      const isCorrect = currentPhoto.categoryId === chosenCategoryId;
+
+      if (isCorrect) {
+        if (!state.currentPhotoHadMistake) {
+          state.firstTryCorrect += 1;
+        }
+        SoundFX.playCorrect();
+        showFeedbackOverlay(true, getCategoryName(chosenCategoryId));
+
+        setTimeout(() => {
+          hideFeedbackOverlay();
+          state.completedPhotos.push(currentPhoto);
+          state.currentIndex += 1;
+          state.currentPhotoHadMistake = false;
+          state.isProcessingAnswer = false;
+          renderPlayBoard();
+        }, 850);
+      } else {
+        state.mistakeCount += 1;
+        state.currentPhotoHadMistake = true;
+        SoundFX.playWrong();
+        showFeedbackOverlay(false, getCategoryName(chosenCategoryId));
+
+        const photoCard = document.getElementById('currentPhotoCard');
+        photoCard.classList.add('animate-gentle-shake');
+
+        setTimeout(() => {
+          hideFeedbackOverlay();
+          photoCard.classList.remove('animate-gentle-shake');
+          state.isProcessingAnswer = false;
+          renderPlayBoard();
+        }, 850);
+      }
+    }
+
+    // 顯示全螢幕中央剔號 / 叉號回饋
+    function showFeedbackOverlay(isCorrect, chosenCategoryName) {
+      const overlay = document.getElementById('feedbackOverlay');
+      const card = document.getElementById('feedbackCard');
+      const symbol = document.getElementById('feedbackSymbol');
+      const title = document.getElementById('feedbackTitle');
+      const sub = document.getElementById('feedbackSub');
+
+      // 重新觸發彈跳動畫
+      card.classList.remove('animate-feedback-pop');
+      void card.offsetWidth;
+      card.classList.add('animate-feedback-pop');
+
+      if (isCorrect) {
+        card.className = 'animate-feedback-pop rounded-3xl px-8 py-7 shadow-2xl border-4 flex flex-col items-center gap-3 max-w-xs w-full text-center bg-emerald-50 border-emerald-500 text-emerald-800';
+        symbol.textContent = '✓';
+        title.textContent = '答對了！';
+        sub.textContent = `放進「${chosenCategoryName}」很棒喔`;
+      } else {
+        card.className = 'animate-feedback-pop rounded-3xl px-8 py-7 shadow-2xl border-4 flex flex-col items-center gap-3 max-w-xs w-full text-center bg-rose-50 border-rose-500 text-rose-800';
+        symbol.textContent = '✗';
+        title.textContent = '再試一次';
+        sub.textContent = `這張不是「${chosenCategoryName}」，再看看喔`;
+      }
+
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+
+    function hideFeedbackOverlay() {
+      const overlay = document.getElementById('feedbackOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    // 顯示回合完成總結畫面
+    function showRoundSummary() {
+      document.getElementById('activeGameBoard').classList.add('hidden');
+      document.getElementById('roundSummaryPanel').classList.remove('hidden');
+
+      document.getElementById('summaryTotalCount').textContent = String(state.playQueue.length);
+      document.getElementById('summaryFirstTryCount').textContent = String(state.firstTryCorrect);
+      document.getElementById('summaryMistakeCount').textContent = String(state.mistakeCount);
+    }
+
+    // =========================================================================
+    // 綁定所有 DOM 事件
+    // =========================================================================
+    function bindEvents() {
+      // 音效開關
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        const btn = document.getElementById('soundToggleBtn');
+        const icon = document.getElementById('soundIcon');
+        const label = document.getElementById('soundLabel');
+        btn.setAttribute('aria-pressed', String(!state.soundEnabled));
+        if (state.soundEnabled) {
+          icon.textContent = '🔊';
+          label.textContent = '音效開啟';
+          SoundFX.playCorrect();
+        } else {
+          icon.textContent = '🔇';
+          label.textContent = '已靜音';
+        }
+      });
+
+      // 模式切換按鈕
+      document.getElementById('modeSwitchBtn').addEventListener('click', () => {
+        if (state.mode === 'setup') {
+          startPlayRound();
+        } else {
+          switchToSetupMode();
+        }
+      });
+
+      // 關閉提示列
+      document.getElementById('toastCloseBtn').addEventListener('click', () => {
+        document.getElementById('toastBanner').classList.add('hidden');
+      });
+
+      // 新增目標類別表單
+      document.getElementById('addCategoryForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newCategoryInput');
+        const name = input.value.trim();
+        if (!name) {
+          showToast('請先輸入類別名稱，例如：動物、食物。', 'warn');
+          input.focus();
+          return;
+        }
+        const exists = state.categories.some((c) => c.name === name);
+        if (exists) {
+          showToast(`「${name}」已經在類別清單中了。`, 'warn');
+          input.focus();
+          return;
+        }
+        state.categories.push({ id: uid('cat'), name });
+        input.value = '';
+        renderSetupMode();
+        showToast(`已新增類別「${name}」。`, 'success');
+      });
+
+      // 上載照片區域點擊與拖曳
+      const uploadDropArea = document.getElementById('uploadDropArea');
+      const photoFileInput = document.getElementById('photoFileInput');
+
+      uploadDropArea.addEventListener('click', () => {
+        photoFileInput.click();
+      });
+
+      photoFileInput.addEventListener('change', (e) => {
+        handleFilesUploaded(e.target.files);
+        photoFileInput.value = '';
+      });
+
+      uploadDropArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadDropArea.classList.add('dropzone-over');
+      });
+
+      uploadDropArea.addEventListener('dragleave', () => {
+        uploadDropArea.classList.remove('dropzone-over');
+      });
+
+      uploadDropArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadDropArea.classList.remove('dropzone-over');
+        if (e.dataTransfer && e.dataTransfer.files) {
+          handleFilesUploaded(e.dataTransfer.files);
+        }
+      });
+
+      // 載入示範圖卡
+      document.getElementById('resetDemoBtn').addEventListener('click', () => {
+        loadDemoData();
+        renderSetupMode();
+        showToast('已載入示範類別與圖卡，可直接按「開始治療遊戲」試玩。', 'success');
+      });
+
+      // 全部清空
+      document.getElementById('clearAllBtn').addEventListener('click', () => {
+        state.categories = [];
+        state.photos = [];
+        renderSetupMode();
+        showToast('已清空所有類別與照片，可重新建立您的治療教材。', 'info');
+      });
+
+      // 開始治療遊戲
+      document.getElementById('startGameBtn').addEventListener('click', () => {
+        startPlayRound();
+      });
+
+      // 遊戲中重新開始本局
+      document.getElementById('restartRoundBtn').addEventListener('click', () => {
+        startPlayRound();
+        showToast('已重新洗牌並開始本局分類遊戲。', 'info');
+      });
+
+      // 回合結束總結按鈕
+      document.getElementById('playAgainBtn').addEventListener('click', () => {
+        startPlayRound();
+      });
+
+      document.getElementById('backToSetupFromSummaryBtn').addEventListener('click', () => {
+        switchToSetupMode();
+      });
+
+      // 左側待分類照片卡片：拖曳與點選支援
+      const currentPhotoCard = document.getElementById('currentPhotoCard');
+
+      currentPhotoCard.addEventListener('dragstart', (e) => {
+        if (state.isProcessingAnswer) {
+          e.preventDefault();
+          return;
+        }
+        const currentPhoto = state.playQueue[state.currentIndex];
+        if (!currentPhoto) return;
+        state.draggingPhotoId = currentPhoto.id;
+        currentPhotoCard.classList.add('dragging-card');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', currentPhoto.id);
+        }
+      });
+
+      currentPhotoCard.addEventListener('dragend', () => {
+        state.draggingPhotoId = null;
+        currentPhotoCard.classList.remove('dragging-card');
+        document.querySelectorAll('.dropzone-over').forEach((el) => {
+          el.classList.remove('dropzone-over');
+        });
+      });
+
+      currentPhotoCard.addEventListener('click', () => {
+        if (state.isProcessingAnswer) return;
+        state.photoSelectedForTap = !state.photoSelectedForTap;
+        renderPlayBoard();
+      });
+
+      currentPhotoCard.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !state.isProcessingAnswer) {
+          e.preventDefault();
+          state.photoSelectedForTap = !state.photoSelectedForTap;
+          renderPlayBoard();
+        }
+      });
+    }
+
+    // 初始化應用程式
+    window.addEventListener('DOMContentLoaded', () => {
+      loadDemoData();
+      bindEvents();
+      renderSetupMode();
+    });
+  </script>
+</body>
+</html>
